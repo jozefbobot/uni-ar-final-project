@@ -1,0 +1,34 @@
+# Cache, dočasné súbory a lokálne nastavenia Unity
+/Library/
+/Temp/
+/[Oo]bj/
+/Logs/
+/UserSettings/
+/.utmp/
+/MemoryCaptures/
+/Recordings/
+
+# Buildy a exporty
+/Build/
+/Builds/
+/Casino_iOS/
+*.apk
+*.aab
+*.ipa
+
+# Generované súbory IDE, logy a macOS metadáta
+/*.csproj
+/*.sln
+/*.slnx
+/.vs/
+/.idea/
+.gradle/
+*.log
+/mono_crash.*.json
+.DS_Store
+
+# Lokálne súbory na podpisovanie aplikácie
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
