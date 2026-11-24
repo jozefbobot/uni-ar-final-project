@@ -371,7 +371,7 @@ internal static class BlackjackTableBuilder
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
 
-    static void SetPreviewMaterialColors(GameObject model)
+    internal static void SetPreviewMaterialColors(GameObject model)
     {
         // Set Lit colors explicitly for newly generated materials before the first editor render.
         var properties = new MaterialPropertyBlock();
@@ -379,7 +379,7 @@ internal static class BlackjackTableBuilder
         foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
         {
             var material = renderer.sharedMaterial;
-            if (!material || !material.HasProperty(baseColor))
+            if (!material || !material.HasProperty(baseColor) || renderer.HasPropertyBlock())
                 continue;
             properties.SetColor(baseColor, material.GetColor(baseColor));
             renderer.SetPropertyBlock(properties);

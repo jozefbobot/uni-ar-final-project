@@ -67,16 +67,7 @@ internal static class SlotMachinePrototypeBuilder
         Directory.CreateDirectory("Builds/Backups");
         const string backup = "Builds/Backups/SampleScene.before-slot-machine.unity";
         if (!File.Exists(backup)) File.Copy(ScenePath, backup);
-        foreach (var folder in new[] { "Materials", "Meshes", "Prefabs", "Art" })
-            Directory.CreateDirectory(Root + "/" + folder);
-        AssetDatabase.Refresh();
-
-        var cabinet = CreateCabinet();
-        GameObject prefab;
-        try { prefab = PrefabUtility.SaveAsPrefabAsset(cabinet, PrefabPath); }
-        finally { Object.DestroyImmediate(cabinet); }
-        if (prefab == null) throw new InvalidOperationException("Could not save slot machine prefab.");
-        RenderPreview(prefab);
+        var prefab = BuildCabinet();
         ConfigureScene(scene, prefab);
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(scene);
@@ -88,6 +79,24 @@ internal static class SlotMachinePrototypeBuilder
             path = PrefabPath
         }, true));
         Debug.Log("[CasinoAR] Slot machine prefab and placement scene prepared and validated.");
+    }
+
+    public static void RebuildCabinet() => BuildCabinet();
+
+    static GameObject BuildCabinet()
+    {
+        foreach (var folder in new[] { "Materials", "Meshes", "Prefabs", "Art" })
+            Directory.CreateDirectory(Root + "/" + folder);
+        AssetDatabase.Refresh();
+
+        var cabinet = CreateCabinet();
+        GameObject prefab;
+        try { prefab = PrefabUtility.SaveAsPrefabAsset(cabinet, PrefabPath); }
+        finally { Object.DestroyImmediate(cabinet); }
+        if (prefab == null) throw new InvalidOperationException("Could not save slot machine prefab.");
+        RenderPreview(prefab);
+        AssetDatabase.SaveAssets();
+        return prefab;
     }
 
     static Material Material(string name, string hex, float metallic = 0, float smoothness = .35f)
@@ -116,30 +125,20 @@ internal static class SlotMachinePrototypeBuilder
         var plum = Material("Plum", "#442B58", .3f);
         var gold = Material("Gold", "#DDB363", .65f, .55f);
         var cream = Material("Ivory", "#F4EBD9");
-        var red = Material("Cherry", "#CF354F", .15f, .5f);
-        var green = Material("Leaf", "#51B986");
-        var yellow = Material("Lemon", "#F4CB4D");
         var cyan = Material("Accent", "#64D6CC", .1f);
         var pieces = new List<GameObject>();
 
-        GameObject Shape(string name, PrimitiveType type, Material mat, Vector3 p, Vector3 size, Quaternion? rotation = null)
+        void Box(string name, Material mat, float x, float y, float z, float w, float h, float d)
         {
-            var obj = GameObject.CreatePrimitive(type);
+            var obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             obj.name = name;
             obj.transform.SetParent(root.transform, false);
-            obj.transform.localPosition = p;
-            obj.transform.localScale = size;
-            if (rotation.HasValue) obj.transform.localRotation = rotation.Value;
+            obj.transform.localPosition = new Vector3(x, y, z);
+            obj.transform.localScale = new Vector3(w, h, d);
             Object.DestroyImmediate(obj.GetComponent<Collider>());
             obj.GetComponent<MeshRenderer>().sharedMaterial = mat;
             pieces.Add(obj);
-            return obj;
         }
-        void Box(string name, Material mat, float x, float y, float z, float w, float h, float d)
-            => Shape(name, PrimitiveType.Cube, mat, new Vector3(x, y, z), new Vector3(w, h, d));
-        void Ball(string name, Material mat, float x, float y, float z, float w, float h, float d)
-            => Shape(name, PrimitiveType.Sphere, mat, new Vector3(x, y, z), new Vector3(w, h, d));
-
         Box("Foot", ink, 0, .04f, 0, .66f, .08f, .67f);
         Box("Foot trim", gold, 0, .085f, .005f, .63f, .018f, .64f);
         Box("Lower cabinet", ink, 0, .49f, 0, .59f, .81f, .57f);
@@ -159,23 +158,11 @@ internal static class SlotMachinePrototypeBuilder
         Box("Header", gold, 0, 1.62f, -.003f, .66f, .2f, .54f);
         Box("Header face", ink, 0, 1.62f, .273f, .61f, .152f, .016f);
         Box("Header crown", plum, 0, 1.731f, -.003f, .63f, .022f, .51f);
-        Box("Control deck", gold, 0, .94f, .04f, .66f, .12f, .7f);
-        Box("Control surface", ink, 0, 1.007f, .055f, .625f, .018f, .66f);
-        Shape("Spin button", PrimitiveType.Cylinder, red, new Vector3(.185f, 1.03f, .325f), new Vector3(.105f, .02f, .105f));
-        Shape("Small button", PrimitiveType.Cylinder, cyan, new Vector3(.035f, 1.028f, .325f), new Vector3(.055f, .014f, .055f));
-        Box("Coin slot bezel", gold, -.17f, 1.022f, .325f, .135f, .012f, .065f);
-        Box("Coin slot", ink, -.17f, 1.031f, .325f, .085f, .008f, .014f);
+        Box("Control deck", gold, 0, .94f, .075f, .66f, .12f, .75f);
+        Box("Control surface", ink, 0, 1.007f, .083f, .625f, .018f, .718f);
 
         foreach (float x in new[] { -.175f, 0f, .175f })
             Box("Reel", cream, x, 1.235f, .293f, .156f, .272f, .022f);
-        Ball("Cherry A", red, -.197f, 1.215f, .318f, .065f, .07f, .035f);
-        Ball("Cherry B", red, -.151f, 1.215f, .318f, .065f, .07f, .035f);
-        Shape("Cherry stem A", PrimitiveType.Cube, green, new Vector3(-.188f, 1.269f, .32f), new Vector3(.008f, .072f, .009f), Quaternion.Euler(0, 0, -18));
-        Shape("Cherry stem B", PrimitiveType.Cube, green, new Vector3(-.163f, 1.269f, .32f), new Vector3(.008f, .072f, .009f), Quaternion.Euler(0, 0, 18));
-        Ball("Cherry leaf", green, -.144f, 1.304f, .32f, .047f, .018f, .012f);
-        Ball("Lemon", yellow, 0, 1.232f, .322f, .082f, .121f, .035f);
-        Ball("Lemon leaf", green, .024f, 1.298f, .322f, .046f, .019f, .012f);
-
         // Combine decorative geometry by material: a handful of draw calls on the tablet.
         foreach (var group in pieces.GroupBy(x => x.GetComponent<MeshRenderer>().sharedMaterial))
         {
@@ -197,16 +184,14 @@ internal static class SlotMachinePrototypeBuilder
         foreach (var piece in pieces) Object.DestroyImmediate(piece);
 
         Label(root, "Brand", "FRUIT CLUB", 0, 1.626f, .287f, .57f, .12f, 6.7f, new Color(.96f, .8f, .47f));
-        Label(root, "Seven", "7", .175f, 1.235f, .315f, .14f, .25f, 18, new Color(.68f, .1f, .22f));
-        Label(root, "Reel caption", "SEVEN / LEMON / CHERRY", 0, 1.065f, .283f, .5f, .07f, 1.65f, Color.white);
         Label(root, "Cabinet mark", "CASINO AR", 0, .58f, .309f, .43f, .1f, 4.7f, new Color(.96f, .8f, .47f));
 
         var body = root.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
         var collider = root.AddComponent<BoxCollider>();
-        collider.center = new Vector3(0, .871f, .0275f);
-        collider.size = new Vector3(.66f, 1.742f, .755f);
+        collider.center = new Vector3(0, .871f, .0525f);
+        collider.size = new Vector3(.66f, 1.742f, .795f);
         var grab = root.AddComponent<XRGrabInteractable>();
         grab.colliders.Add(collider);
         grab.useDynamicAttach = true;
@@ -225,6 +210,8 @@ internal static class SlotMachinePrototypeBuilder
         transformer.elasticity = 0;
         grab.startingSingleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
         grab.startingMultipleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
+        root.AddComponent<SlotMachine>().Configure(BlackjackSceneBuilder.GetFont());
+        root.GetComponent<SlotMachineEffects>().Configure(Shader.Find("Universal Render Pipeline/Unlit"));
         return root;
     }
 
@@ -258,8 +245,7 @@ internal static class SlotMachinePrototypeBuilder
         if (spawner == null) throw new InvalidOperationException("Existing AR object spawner is missing.");
         var trigger = spawner.GetComponent<ARInteractorSpawnTrigger>();
         if (trigger == null) throw new InvalidOperationException("Existing AR spawn trigger is missing.");
-        var table = spawner.objectPrefabs.FirstOrDefault(item => item != null && item.GetComponent<BlackjackTable>() != null);
-        spawner.objectPrefabs = table == null ? new List<GameObject> { prefab } : new List<GameObject> { prefab, table };
+        var table = AssetDatabase.LoadAssetAtPath<GameObject>(BlackjackTableBuilder.PrefabPath);
         spawner.spawnOptionIndex = 0;
         spawner.applyRandomAngleAtSpawn = false;
         trigger.requireHorizontalUpSurface = true;
@@ -276,14 +262,24 @@ internal static class SlotMachinePrototypeBuilder
         EditorUtility.SetDirty(planeManager);
 
         var button = all.First(x => x.name == "Button (Cube)" || x.name == "Button (Slot Machine)");
-        foreach (Transform sibling in button.parent)
-            if (sibling.name.StartsWith("Button (", StringComparison.Ordinal))
-                sibling.gameObject.SetActive(sibling == button || (table != null && sibling.name == "Button (Blackjack)"));
         button.name = "Button (Slot Machine)";
-        var icon = button.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(x => x.name == "ObjectIcon");
-        icon.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Preview);
-        icon.preserveAspect = true;
-        EditorUtility.SetDirty(icon);
+        if (table)
+        {
+            var roulette = AssetDatabase.LoadAssetAtPath<GameObject>(RouletteSceneBuilder.PrefabPath);
+            BlackjackSceneBuilder.ConfigureSpawnMenu(scene, table, roulette, BlackjackSceneBuilder.GetFont());
+        }
+        else
+        {
+            spawner.objectPrefabs = new List<GameObject> { prefab };
+            foreach (Transform sibling in button.parent)
+                if (sibling.name.StartsWith("Button (", StringComparison.Ordinal))
+                    sibling.gameObject.SetActive(sibling == button);
+
+            var icon = button.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(x => x.name == "ObjectIcon");
+            icon.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(Preview);
+            icon.preserveAspect = true;
+            EditorUtility.SetDirty(icon);
+        }
         // Keep the template's onboarding queue, but replace its now-inapplicable scaling hint.
         var goals = all.Select(x => x.GetComponent<GoalManager>()).FirstOrDefault(x => x != null);
         if (goals != null && goals.stepList.Count > 3)
@@ -305,14 +301,24 @@ internal static class SlotMachinePrototypeBuilder
         var previous = RenderTexture.active;
         var rt = new RenderTexture(800, 1000, 24, RenderTextureFormat.ARGB32);
         Texture2D image = null;
+        GameObject model = null;
+        Camera camera = null;
         try
         {
-            var model = Object.Instantiate(prefab);
+            model = Object.Instantiate(prefab);
             SceneManager.MoveGameObjectToScene(model, scene);
+            var font = BlackjackSceneBuilder.GetFont();
+            model.GetComponent<SlotMachineReels>().Initialize(font);
+            model.GetComponent<SlotMachineEffects>().Initialize();
+            using var game = new SlotMachineGame(new CasinoWallet(500));
+            var hud = new SlotMachineHud(model.transform, font);
+            hud.Refresh(game, true);
+            Canvas.ForceUpdateCanvases();
+            BlackjackTableBuilder.SetPreviewMaterialColors(model);
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 31;
             var cameraObject = new GameObject("Preview Camera", typeof(Camera), typeof(UniversalAdditionalCameraData));
             SceneManager.MoveGameObjectToScene(cameraObject, scene);
-            var camera = cameraObject.GetComponent<Camera>();
+            camera = cameraObject.GetComponent<Camera>();
             camera.cameraType = CameraType.Game;
             camera.scene = scene;
             camera.overrideSceneCullingMask = EditorSceneManager.GetSceneCullingMask(scene);
@@ -350,6 +356,13 @@ internal static class SlotMachinePrototypeBuilder
         {
             RenderTexture.active = previous;
             if (image != null) Object.DestroyImmediate(image);
+            if (camera)
+                camera.targetTexture = null;
+            if (model)
+            {
+                model.GetComponent<SlotMachineReels>().ReleaseGeneratedAssets();
+                model.GetComponent<SlotMachineEffects>().ReleaseGeneratedAssets();
+            }
             rt.Release();
             Object.DestroyImmediate(rt);
             EditorSceneManager.ClosePreviewScene(scene);
@@ -369,7 +382,8 @@ internal static class SlotMachinePrototypeBuilder
         var box = prefab.GetComponent<BoxCollider>();
         if (grab == null || grab.trackScale || transformer == null || transformer.minScale != 1 ||
             transformer.maxScale != 1 || transformer.objectPlaneTranslationMode != ARTransformer.PlaneTranslationMode.Horizontal ||
-            box == null || Mathf.Abs(box.center.y - box.size.y / 2) > .001f || prefab.transform.localScale != Vector3.one)
+            box == null || Mathf.Abs(box.center.y - box.size.y / 2) > .001f || prefab.transform.localScale != Vector3.one ||
+            !prefab.GetComponent<SlotMachine>())
             throw new InvalidOperationException("Prefab placement validation failed.");
         var limiter = scene.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<SingleMachinePlacement>(true)).Single();
         if (limiter.objectSpawner.objectPrefabs.Count == 0 || limiter.objectSpawner.objectPrefabs[0] != prefab ||
