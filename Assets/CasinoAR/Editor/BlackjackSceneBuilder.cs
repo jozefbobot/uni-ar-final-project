@@ -196,6 +196,8 @@ internal static class BlackjackSceneBuilder
         AddChoice(roulette, "Button (Roulette)", "Ruleta", RouletteSceneBuilder.PreviewPath);
         var greyhounds = AssetDatabase.LoadAssetAtPath<GameObject>(GreyhoundSceneBuilder.PrefabPath);
         AddChoice(greyhounds, "Button (Greyhounds)", "Chrty", GreyhoundSceneBuilder.PreviewPath);
+        var drainGate = AssetDatabase.LoadAssetAtPath<GameObject>(DrainGateSceneBuilder.PrefabPath);
+        AddChoice(drainGate, "Button (Drain Gate)", "Žumpizmus", DrainGateSceneBuilder.PreviewPath);
 
         spawner.objectPrefabs = choices.Select(choice => choice.Prefab).ToList();
         spawner.spawnOptionIndex = 0;
@@ -245,11 +247,14 @@ internal static class BlackjackSceneBuilder
         }
         if (selectionBoxes[index])
             selectionBoxes[index].gameObject.SetActive(index == 0);
-        var old = button.transform.Find("Caption");
-        if (old != null)
-            UnityEngine.Object.DestroyImmediate(old.gameObject);
-        var label = AddLabel((RectTransform)button.transform, font, caption, 22, Color.white);
-        label.name = "Caption";
+        var label = button.transform.Find("Caption")?.GetComponent<TextMeshProUGUI>();
+        if (!label)
+        {
+            label = AddLabel((RectTransform)button.transform, font, caption, 22, Color.white);
+            label.name = "Caption";
+        }
+        label.font = font;
+        label.text = caption;
         label.rectTransform.anchorMin = new Vector2(0, 0);
         label.rectTransform.anchorMax = new Vector2(1, 0);
         label.rectTransform.offsetMin = new Vector2(0, 3);
