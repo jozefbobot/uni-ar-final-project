@@ -198,6 +198,10 @@ internal static class BlackjackSceneBuilder
         AddChoice(greyhounds, "Button (Greyhounds)", "Chrty", GreyhoundSceneBuilder.PreviewPath);
         var drainGate = AssetDatabase.LoadAssetAtPath<GameObject>(DrainGateSceneBuilder.PrefabPath);
         AddChoice(drainGate, "Button (Drain Gate)", "Žumpizmus", DrainGateSceneBuilder.PreviewPath);
+        var dartboard = AssetDatabase.LoadAssetAtPath<GameObject>(DartboardSceneBuilder.PrefabPath);
+        AddChoice(dartboard, "Button (Darts)", "Šípky", DartboardSceneBuilder.PreviewPath);
+        if (dartboard)
+            DartboardSceneBuilder.ConfigurePlacement(spawner, menu.planeManager);
 
         spawner.objectPrefabs = choices.Select(choice => choice.Prefab).ToList();
         spawner.spawnOptionIndex = 0;
