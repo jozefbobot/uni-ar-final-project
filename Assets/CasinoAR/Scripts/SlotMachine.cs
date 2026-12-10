@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace CasinoAR
 {
@@ -17,9 +19,15 @@ namespace CasinoAR
         SlotMachineHud m_Hud;
         SlotMachineReels m_Reels;
         SlotMachineEffects m_Effects;
+        readonly FruitClubHandTracking m_HandTracking = new();
+        readonly FruitClubAirPress m_AirPress = new();
+        readonly List<RaycastResult> m_HandHits = new();
         IReadOnlyList<SlotSymbol> m_Outcome;
         Coroutine m_SpinAnimation;
         Camera m_Camera;
+        PointerEventData m_HandPointer;
+        bool m_HandMode;
+        bool m_Paused;
         bool m_Near;
 
         public void Configure(TMP_FontAsset font) => m_Font = font;
@@ -35,6 +43,7 @@ namespace CasinoAR
             m_Hud = new SlotMachineHud(transform, m_Font);
             m_Hud.StakeRequested += AdjustStake;
             m_Hud.SpinRequested += StartSpin;
+            m_Hud.HandModeRequested += ToggleHandMode;
         }
 
         void OnEnable()
@@ -49,12 +58,25 @@ namespace CasinoAR
             m_Game.Changed -= Refresh;
             m_Wallet.CreditsChanged -= WalletChanged;
             m_Near = false;
+            m_HandMode = false;
+            StopHandTracking();
+            m_Hud.SetHandMode(false, false);
             FinishInterruptedSpin();
         }
 
         void OnApplicationPause(bool paused)
         {
-            if (paused && m_Game?.IsSpinning == true)
+            m_Paused = paused;
+            if (!paused)
+            {
+                if (m_Hud != null)
+                    Refresh();
+                return;
+            }
+
+            StopHandTracking();
+            m_Hud?.SetHandMode(false, m_HandMode);
+            if (m_Game?.IsSpinning == true)
                 FinishInterruptedSpin();
         }
 
@@ -78,6 +100,8 @@ namespace CasinoAR
                 m_Near = near;
                 Refresh();
             }
+
+            UpdateHandTracking();
         }
 
         bool IsNear()
@@ -90,6 +114,71 @@ namespace CasinoAR
         }
 
         bool CanInteract() => !CasinoWalletHud.IsTopUpOpen && IsNear();
+
+        void ToggleHandMode()
+        {
+            if (!FruitClubHandTracking.IsSupported || m_Paused || !CanInteract())
+                return;
+
+            m_HandMode = !m_HandMode;
+            if (!m_HandMode)
+                StopHandTracking();
+            Refresh();
+        }
+
+        void UpdateHandTracking()
+        {
+            if (!m_HandMode || m_Paused || !CanInteract())
+            {
+                StopHandTracking();
+                return;
+            }
+
+            m_HandTracking.Start();
+            if (m_HandTracking.TryReadPose(out var pose))
+            {
+                bool overSpin = IsOverSpinButton(pose.IndexTip);
+                m_Hud.ShowHandCursor(pose.IndexTip, true, overSpin);
+                m_Hud.ShowHandTarget(overSpin);
+                if (m_AirPress.Update(pose, overSpin))
+                    StartSpin();
+            }
+            else if (!m_HandTracking.HasPose)
+                ClearHandAim();
+        }
+
+        bool IsOverSpinButton(Vector2 screenPosition)
+        {
+            var events = EventSystem.current;
+            var button = m_Hud.SpinButton;
+            if (!events || !button.isActiveAndEnabled || !button.interactable || !CanInteract())
+                return false;
+
+            m_HandPointer ??= new PointerEventData(events);
+            m_HandPointer.position = screenPosition;
+            m_HandHits.Clear();
+            events.RaycastAll(m_HandPointer, m_HandHits);
+            foreach (var hit in m_HandHits)
+                if (hit.module is GraphicRaycaster)
+                    return hit.gameObject.transform.IsChildOf(button.transform);
+            return false;
+        }
+
+        void StopHandTracking()
+        {
+            if (!m_HandTracking.IsRunning)
+                return;
+
+            m_HandTracking.Stop();
+            ClearHandAim();
+        }
+
+        void ClearHandAim()
+        {
+            m_AirPress.Reset();
+            m_Hud.ShowHandCursor(default, false, false);
+            m_Hud.ShowHandTarget(false);
+        }
 
         void AdjustStake(int direction)
         {
@@ -136,6 +225,10 @@ namespace CasinoAR
         }
 
         void WalletChanged(int _) => Refresh();
-        void Refresh() => m_Hud.Refresh(m_Game, m_Near);
+        void Refresh()
+        {
+            m_Hud.Refresh(m_Game, m_Near);
+            m_Hud.SetHandMode(FruitClubHandTracking.IsSupported && m_Near && !m_Paused, m_HandMode);
+        }
     }
 }
