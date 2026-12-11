@@ -6,6 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace CasinoAR
 {
@@ -34,6 +35,7 @@ namespace CasinoAR
         DartboardArt m_Art;
         DartboardHud m_Hud;
         DartboardImpactAudio m_Impact;
+        XRGrabInteractable m_ScaleGrab;
         Camera m_Camera;
         Coroutine m_BotTurn;
         Transform m_FlyingDart;
@@ -52,6 +54,7 @@ namespace CasinoAR
 
         void Awake()
         {
+            m_ScaleGrab = GetComponent<XRGrabInteractable>();
             m_Art = GetComponent<DartboardArt>();
             m_Art.Initialize(m_Font);
             m_Hud = new DartboardHud(transform, m_Font);
@@ -160,6 +163,8 @@ namespace CasinoAR
             else if (m_Round.Start(m_GameMode, m_VersusBot))
             {
                 s_ActiveBoard = this;
+                if (m_ScaleGrab)
+                    m_ScaleGrab.enabled = false;
                 Refresh();
             }
         }
@@ -177,7 +182,11 @@ namespace CasinoAR
             m_TapControl = null;
             ClearDarts();
             if (m_Round.Stop())
+            {
+                if (m_ScaleGrab)
+                    m_ScaleGrab.enabled = true;
                 Refresh();
+            }
         }
 
         void CollectDarts()
@@ -230,7 +239,21 @@ namespace CasinoAR
 
         void ReadTap()
         {
-            var touch = Touchscreen.current?.primaryTouch;
+            var screen = Touchscreen.current;
+            if (screen != null)
+            {
+                int touchesDown = 0;
+                foreach (var contact in screen.touches)
+                {
+                    if (!contact.press.isPressed || ++touchesDown < 2)
+                        continue;
+
+                    m_TapControl = null;
+                    return;
+                }
+            }
+
+            var touch = screen?.primaryTouch;
             if (m_TapControl == null)
             {
                 if (touch != null && touch.press.wasPressedThisFrame && touch.isInProgress)

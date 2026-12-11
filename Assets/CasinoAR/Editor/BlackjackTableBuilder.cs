@@ -286,18 +286,23 @@ internal static class BlackjackTableBuilder
         grab.matchAttachRotation = false;
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.throwOnDetach = false;
-        grab.trackScale = false;
         grab.addDefaultGrabTransformers = false;
 
         var transformer = table.AddComponent<ARTransformer>();
         transformer.objectPlaneTranslationMode = ARTransformer.PlaneTranslationMode.Horizontal;
         transformer.useInteractorOrientation = false;
-        transformer.minScale = 1;
-        transformer.maxScale = 1;
-        transformer.scaleSensitivity = 0;
-        transformer.elasticity = 0;
+        ConfigureScaling(grab, transformer);
         grab.startingSingleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
         grab.startingMultipleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
+    }
+
+    internal static void ConfigureScaling(XRGrabInteractable grab, ARTransformer transformer)
+    {
+        grab.trackScale = true;
+        transformer.minScale = .5f;
+        transformer.maxScale = 1.5f;
+        transformer.scaleSensitivity = .75f;
+        transformer.elasticity = 0f;
     }
 
     internal static Sprite RenderPreview(GameObject prefab, string path = PreviewPath, float size = 1.06f,

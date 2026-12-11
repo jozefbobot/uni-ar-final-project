@@ -60,7 +60,7 @@ namespace CasinoAR
             Label("StakeLabel", deck, "STÁVKA", -120, 28, 142, 32, 27, Gold);
             m_StakeValue = Label("StakeValue", deck, string.Empty, -120, -14, 142, 59, 50, Ivory);
 
-            m_Display = CreateCanvas("SlotStatus", parent, new Vector3(0f, 1.075f, .316f),
+            m_Display = CreateCanvas("SlotStatus", parent, new Vector3(0f, 1.14f, .316f),
                 Quaternion.Euler(0f, 180f, 0f), 512, 40);
             var display = (RectTransform)m_Display.transform;
             Image(display, Ink);

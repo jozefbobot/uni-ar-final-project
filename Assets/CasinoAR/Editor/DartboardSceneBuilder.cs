@@ -8,7 +8,9 @@ using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
+using UnityEngine.XR.Interaction.Toolkit.Transformers;
 
 internal static class DartboardSceneBuilder
 {
@@ -29,6 +31,7 @@ internal static class DartboardSceneBuilder
         try
         {
             root.AddComponent<Dartboard>().Configure(font);
+            ConfigurePinchScaling(root);
             prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             if (!prefab)
                 throw new InvalidOperationException("Could not save the dartboard prefab.");
@@ -62,6 +65,17 @@ internal static class DartboardSceneBuilder
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save the dartboard placement menu.");
         AssetDatabase.SaveAssets();
+    }
+
+    internal static void ConfigurePinchScaling(GameObject root)
+    {
+        // Keep the grab bounds on the board face, between the controls and score displays.
+        BlackjackTableBuilder.ConfigureManipulation(root, new Vector3(.66f, .62f, .06f));
+        root.GetComponent<BoxCollider>().center = new Vector3(0f, 0f, .03f);
+        var grab = root.GetComponent<XRGrabInteractable>();
+        grab.trackPosition = false;
+        grab.trackRotation = false;
+        root.GetComponent<ARTransformer>().objectPlaneTranslationMode = ARTransformer.PlaneTranslationMode.Vertical;
     }
 
     internal static void ConfigurePlacement(ObjectSpawner spawner, ARPlaneManager planes)

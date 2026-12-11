@@ -8,11 +8,14 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Interaction.Toolkit.AR.Inputs;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Samples.ARStarterAssets;
 using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
@@ -162,7 +165,7 @@ internal static class SlotMachinePrototypeBuilder
         Box("Control surface", ink, 0, 1.007f, .083f, .625f, .018f, .718f);
 
         foreach (float x in new[] { -.175f, 0f, .175f })
-            Box("Reel", cream, x, 1.235f, .293f, .156f, .272f, .022f);
+            Box("Reel", cream, x, SlotMachineReels.ReelCenterY, .293f, .156f, .272f, .022f);
         // Combine decorative geometry by material: a handful of draw calls on the tablet.
         foreach (var group in pieces.GroupBy(x => x.GetComponent<MeshRenderer>().sharedMaterial))
         {
@@ -199,15 +202,11 @@ internal static class SlotMachinePrototypeBuilder
         grab.matchAttachRotation = false;
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.throwOnDetach = false;
-        grab.trackScale = false;
         grab.addDefaultGrabTransformers = false;
         var transformer = root.AddComponent<ARTransformer>();
         transformer.objectPlaneTranslationMode = ARTransformer.PlaneTranslationMode.Horizontal;
         transformer.useInteractorOrientation = false;
-        transformer.minScale = 1;
-        transformer.maxScale = 1;
-        transformer.scaleSensitivity = 0;
-        transformer.elasticity = 0;
+        BlackjackTableBuilder.ConfigureScaling(grab, transformer);
         grab.startingSingleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
         grab.startingMultipleGrabTransformers = new List<XRBaseGrabTransformer> { transformer };
         root.AddComponent<SlotMachine>().Configure(BlackjackSceneBuilder.GetFont());
@@ -280,18 +279,43 @@ internal static class SlotMachinePrototypeBuilder
             icon.preserveAspect = true;
             EditorUtility.SetDirty(icon);
         }
-        // Keep the template's onboarding queue, but replace its now-inapplicable scaling hint.
-        var goals = all.Select(x => x.GetComponent<GoalManager>()).FirstOrDefault(x => x != null);
+        ConfigureScalingInput(scene, trigger);
+    }
+
+    internal static void ConfigureScalingInput(Scene scene, ARInteractorSpawnTrigger trigger)
+    {
+        var ray = trigger.arInteractor.GetComponent<ScreenSpaceRayPoseDriver>();
+        if (!ray.TryGetComponent<PinchRayTarget>(out _))
+            ray.gameObject.AddComponent<PinchRayTarget>();
+
+        // The AR template's dedicated spawn action listens for taps. Pinches also count as selections.
+        var tapAction = ray.tapStartPositionInput.inputActionReference;
+        var spawnAction = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(tapAction))
+            .OfType<InputActionReference>()
+            .First(reference => reference.action?.actionMap == tapAction.action.actionMap && reference.action.name == "Spawn Object");
+        trigger.spawnTriggerType = ARInteractorSpawnTrigger.SpawnTriggerType.InputAction;
+        var spawnInput = trigger.spawnObjectInput;
+        spawnInput.inputSourceMode = XRInputButtonReader.InputSourceMode.InputActionReference;
+        spawnInput.inputActionReferencePerformed = spawnAction;
+        spawnInput.inputActionReferenceValue = spawnAction;
+        EditorUtility.SetDirty(trigger);
+
+        var goals = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<GoalManager>(true)).FirstOrDefault();
         if (goals != null && goals.stepList.Count > 3)
         {
             var step = goals.stepList[3].stepObject;
             foreach (var text in step.GetComponentsInChildren<TMP_Text>(true))
             {
-                if (text.name == "Title Text") text.text = "Pevná veľkosť";
-                if (text.name == "Description Text") text.text = "Automat má reálnu veľkosť. Pokračuj klepnutím.";
+                if (text.name == "Title Text") text.text = "Zmena veľkosti";
+                if (text.name == "Description Text") text.text = "Na objekte roztiahni alebo stiahni dva prsty.";
+                PrefabUtility.RecordPrefabInstancePropertyModifications(text);
             }
             foreach (var child in step.GetComponentsInChildren<Transform>(true))
-                if (child != step.transform && child.name == "Scale Object") child.gameObject.SetActive(false);
+            {
+                if (child == step.transform || child.name != "Scale Object") continue;
+                child.gameObject.SetActive(true);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(child.gameObject);
+            }
         }
     }
 
@@ -380,8 +404,8 @@ internal static class SlotMachinePrototypeBuilder
         var grab = prefab.GetComponent<XRGrabInteractable>();
         var transformer = prefab.GetComponent<ARTransformer>();
         var box = prefab.GetComponent<BoxCollider>();
-        if (grab == null || grab.trackScale || transformer == null || transformer.minScale != 1 ||
-            transformer.maxScale != 1 || transformer.objectPlaneTranslationMode != ARTransformer.PlaneTranslationMode.Horizontal ||
+        if (grab == null || !grab.trackScale || transformer == null || transformer.minScale >= 1 || transformer.maxScale <= 1 ||
+            transformer.scaleSensitivity <= 0 || transformer.objectPlaneTranslationMode != ARTransformer.PlaneTranslationMode.Horizontal ||
             box == null || Mathf.Abs(box.center.y - box.size.y / 2) > .001f || prefab.transform.localScale != Vector3.one ||
             !prefab.GetComponent<SlotMachine>())
             throw new InvalidOperationException("Prefab placement validation failed.");
@@ -389,7 +413,7 @@ internal static class SlotMachinePrototypeBuilder
         if (limiter.objectSpawner.objectPrefabs.Count == 0 || limiter.objectSpawner.objectPrefabs[0] != prefab ||
             !limiter.spawnTrigger.requireHorizontalUpSurface || !File.Exists(Preview))
             throw new InvalidOperationException("Scene placement validation failed.");
-        Debug.Log($"[CasinoAR] Validated: fixed scale, horizontal drag and yaw rotation; {prefab.GetComponentsInChildren<MeshRenderer>().Length} renderers.");
+        Debug.Log($"[CasinoAR] Validated: pinch scale, horizontal drag and yaw rotation; {prefab.GetComponentsInChildren<MeshRenderer>().Length} renderers.");
     }
 
     [MenuItem("Casino AR/Build Android Test")]

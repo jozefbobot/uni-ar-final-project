@@ -12,6 +12,7 @@ namespace CasinoAR
     public sealed class SlotMachineReels : MonoBehaviour
     {
         public const float SpinDuration = 2.32f;
+        public const float ReelCenterY = 1.305f;
 
         const int SymbolCount = 5;
         const int IconResolution = 128;
@@ -39,7 +40,7 @@ namespace CasinoAR
 
             CreateIcons();
             var panel = Rect("SlotReels", transform, new Vector2(540f, 272f), Vector2.zero);
-            panel.localPosition = new Vector3(0f, 1.235f, .313f);
+            panel.localPosition = new Vector3(0f, ReelCenterY, .313f);
             panel.localRotation = Quaternion.Euler(0f, 180f, 0f);
             panel.localScale = Vector3.one * .001f;
             panel.gameObject.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
